@@ -1,4 +1,4 @@
-import type { Metadata, Viewport } from "next";
+import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -13,45 +13,19 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Random Color",
-  description: "Truly random color",
-  openGraph: {
-    title: "Random Color",
-    description: "Truly random color",
-    type: "website",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Random Color",
-    description: "Truly random color",
-  },
-  icons: {
-    apple: "/apple-touch-icon.png",
-  },
-  appleWebApp: {
-    capable: true,
-    statusBarStyle: "black-translucent",
-    title: "Random Color",
-  },
+  title: "Random Color Palette powered by CURBy-RNG",
+  description:
+    "Live 512-bit verifiable randomness converted into 21 RGB swatches and a grayscale backdrop every minute.",
 };
 
-export const viewport: Viewport = {
-  width: "device-width",
-  initialScale: 1,
-  viewportFit: "cover",
-  themeColor: "#0c1834",
-};
-
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
   return (
-    <html
-      lang="en"
-      suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
-      <body suppressHydrationWarning className="min-h-full">
-        {children}
-      </body>
+    <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
+      <body className="min-h-screen w-full antialiased">{children}</body>
     </html>
   );
 }

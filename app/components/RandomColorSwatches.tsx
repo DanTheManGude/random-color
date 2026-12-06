@@ -161,14 +161,14 @@ export function RandomColorSwatches({
           })}
         </div>
 
-        {/* Bottom Row: Taller Contrast-Aware Background Hex Pill */}
-        <div className="mt-6 flex items-center justify-start">
+        {/* Bottom Row: Full-Width Contrast-Aware Background Hex Pill */}
+        <div className="mt-6">
           <button
             type="button"
             onClick={() => void handleCopy(grayscale)}
             title="Click to copy background hex"
             style={pillStyle}
-            className="cursor-pointer rounded-xl border px-5 py-3.5 font-mono text-sm backdrop-blur-sm transition hover:opacity-85 active:scale-95 sm:py-4 sm:text-base"
+            className="w-full cursor-pointer rounded-xl border px-5 py-3.5 text-center font-mono text-sm backdrop-blur-sm transition hover:opacity-85 active:scale-[0.99] sm:py-4 sm:text-base"
           >
             {copiedValue === grayscale
               ? `Copied ${grayscale}!`
