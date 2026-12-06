@@ -1,70 +1,82 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useEffect } from "react";
 
-export function useWakeLock(enabled: boolean = true): boolean {
-  const [isActive, setIsActive] = useState(false);
+interface UseWakeLockResult {
+  isSupported: boolean;
+  isLocked: boolean;
+  error: Error | null;
+}
+
+export function useWakeLock(enabled = true): UseWakeLockResult {
+  const [isSupported, setIsSupported] = useState<boolean>(true);
+  const [isLocked, setIsLocked] = useState<boolean>(false);
+  const [error, setError] = useState<Error | null>(null);
 
   useEffect(() => {
-    if (
-      !enabled ||
-      typeof navigator === "undefined" ||
-      !("wakeLock" in navigator)
-    ) {
-      return;
-    }
+    if (!enabled) return;
 
-    let wakeLock: WakeLockSentinel | null = null;
-    let isCancelled = false;
-
-    const handleRelease = () => {
-      wakeLock = null;
-      if (!isCancelled) {
-        setIsActive(false);
-      }
-    };
+    let ignore = false;
+    let sentinel: WakeLockSentinel | null = null;
 
     const requestWakeLock = async () => {
-      // Skip if we already hold an active, unreleased sentinel
-      if (wakeLock && !wakeLock.released) return;
+      if (typeof navigator === "undefined" || !("wakeLock" in navigator)) {
+        if (!ignore) {
+          setIsSupported(false);
+          setIsLocked(false);
+        }
+        return;
+      }
 
       try {
-        const sentinel = await navigator.wakeLock.request("screen");
-        if (isCancelled) {
+        sentinel = await navigator.wakeLock.request("screen");
+        if (ignore) {
           await sentinel.release();
           return;
         }
 
-        wakeLock = sentinel;
-        setIsActive(true);
-        sentinel.addEventListener("release", handleRelease);
-      } catch {
-        // Fails silently if battery saver is active or permission is denied
-        if (!isCancelled) {
-          setIsActive(false);
+        setIsSupported(true);
+        setIsLocked(true);
+        setError(null);
+
+        sentinel.addEventListener("release", () => {
+          if (!ignore) {
+            setIsLocked(false);
+          }
+        });
+      } catch (err: unknown) {
+        if (!ignore) {
+          setIsLocked(false);
+          setError(
+            err instanceof Error
+              ? err
+              : new Error("Failed to acquire screen wake lock"),
+          );
         }
       }
     };
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === "visible") {
-        requestWakeLock();
+        void requestWakeLock();
       }
     };
 
-    requestWakeLock();
+    void requestWakeLock();
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
-      isCancelled = true;
+      ignore = true;
       document.removeEventListener("visibilitychange", handleVisibilityChange);
-      if (wakeLock) {
-        wakeLock.removeEventListener("release", handleRelease);
-        wakeLock.release().catch(() => {});
-        wakeLock = null;
+      if (sentinel && !sentinel.released) {
+        void sentinel.release();
       }
     };
   }, [enabled]);
 
-  return enabled && isActive;
+  return {
+    isSupported,
+    isLocked: enabled ? isLocked : false,
+    error: enabled ? error : null,
+  };
 }
