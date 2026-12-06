@@ -1,13 +1,10 @@
 import { Suspense } from "react";
 import { getCachedCurbyPulse } from "./lib/curby.server";
-import { randomnessToHexPalette } from "./lib/colorUtils";
 import { RandomColorSwatches } from "./components/RandomColorSwatches";
 
 async function InitialPaletteLoader() {
-  const pulse = await getCachedCurbyPulse();
-  const initialPalette = pulse ? randomnessToHexPalette(pulse) : null;
-
-  return <RandomColorSwatches initialPalette={initialPalette} />;
+  const initialPulse = await getCachedCurbyPulse();
+  return <RandomColorSwatches initialPulse={initialPulse} />;
 }
 
 export default function HomePage() {

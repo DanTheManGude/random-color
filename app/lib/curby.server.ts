@@ -11,9 +11,19 @@ interface LatestPulseResponse {
   cid?: {
     "/"?: string;
   };
+  data?: {
+    content?: {
+      payload?: {
+        timestamp?: string;
+      };
+    };
+  };
 }
 
-async function fetchLatestPulseCid(): Promise<string | null> {
+async function fetchLatestPulseMetadata(): Promise<{
+  pulseCid: string | null;
+  timestamp: string | null;
+}> {
   try {
     const endpoint = `https://${CURBY_HOST}/api/chains/${CURBY_RNG_CHAIN_ID}/pulses/latest`;
     const res = await fetch(endpoint, {
@@ -23,27 +33,31 @@ async function fetchLatestPulseCid(): Promise<string | null> {
       },
     });
 
-    if (!res.ok) return null;
+    if (!res.ok) return { pulseCid: null, timestamp: null };
 
     const json = (await res.json()) as LatestPulseResponse;
-    return json.cid?.["/"] ?? null;
+    return {
+      pulseCid: json.cid?.["/"] ?? null,
+      timestamp: json.data?.content?.payload?.timestamp ?? null,
+    };
   } catch {
-    return null;
+    return { pulseCid: null, timestamp: null };
   }
 }
 
 export async function fetchCurbyPulseDataServer(): Promise<CurbyPulseData | null> {
   const client = Client.create();
-  const [randomness, pulseCid] = await Promise.all([
+  const [randomness, meta] = await Promise.all([
     client.randomness(),
-    fetchLatestPulseCid(),
+    fetchLatestPulseMetadata(),
   ]);
 
   if (!randomness) return null;
 
   return {
     bytes: Array.from(randomness.bytes()),
-    pulseCid,
+    pulseCid: meta.pulseCid,
+    timestamp: meta.timestamp,
   };
 }
 

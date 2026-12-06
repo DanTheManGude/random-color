@@ -3,28 +3,28 @@
 import React, { useState } from "react";
 import { useCurbyRandomness } from "../hooks/useCurbyRandomness";
 import { useWakeLock } from "../hooks/useWakeLock";
+import type { CurbyPulseData } from "../lib/curby";
 import {
-  randomnessToHexPalette,
+  bytesToHexPalette,
   getPaletteSignature,
   getContrastTextColor,
-  type CurbyHexPalette,
 } from "../lib/colorUtils";
 
 interface RandomColorSwatchesProps {
-  initialPalette: CurbyHexPalette | null;
+  initialPulse: CurbyPulseData | null;
 }
 
 export function RandomColorSwatches({
-  initialPalette,
+  initialPulse,
 }: RandomColorSwatchesProps) {
   const [copiedValue, setCopiedValue] = useState<string | null>(null);
 
-  const initialSignature = initialPalette
-    ? getPaletteSignature(initialPalette)
+  const initialSignature = initialPulse
+    ? getPaletteSignature(bytesToHexPalette(initialPulse.bytes))
     : null;
 
   const { pulse, loading, error } = useCurbyRandomness({
-    skipInitialFetch: initialPalette !== null,
+    skipInitialFetch: initialPulse !== null,
     initialSignature,
   });
 
@@ -42,9 +42,9 @@ export function RandomColorSwatches({
     }
   };
 
-  const activePalette = pulse ? randomnessToHexPalette(pulse) : initialPalette;
+  const activePulse = pulse ?? initialPulse;
 
-  if (!activePalette && loading) {
+  if (!activePulse && loading) {
     return (
       <main className="flex min-h-screen w-full items-center justify-center bg-neutral-900 text-neutral-200">
         <p className="font-mono text-base">
@@ -54,7 +54,7 @@ export function RandomColorSwatches({
     );
   }
 
-  if (!activePalette && error) {
+  if (!activePulse && error) {
     return (
       <main className="flex min-h-screen w-full items-center justify-center bg-neutral-900 text-red-400">
         <p className="font-mono text-base">Error: {error.message}</p>
@@ -62,7 +62,7 @@ export function RandomColorSwatches({
     );
   }
 
-  if (!activePalette) {
+  if (!activePulse) {
     return (
       <main className="flex min-h-screen w-full items-center justify-center bg-neutral-900 text-neutral-200">
         <p className="font-mono text-base">No randomness data available.</p>
@@ -70,7 +70,8 @@ export function RandomColorSwatches({
     );
   }
 
-  const { grayscale, colors, pulseCid } = activePalette;
+  const { grayscale, colors } = bytesToHexPalette(activePulse.bytes);
+  const { pulseCid, timestamp } = activePulse;
   const bgTextColor = getContrastTextColor(grayscale);
   const isLightBg = bgTextColor === "#111111";
 
@@ -80,26 +81,62 @@ export function RandomColorSwatches({
     backgroundColor: isLightBg ? "rgba(255,255,255,0.35)" : "rgba(0,0,0,0.25)",
   };
 
+  const formattedTimestamp = timestamp
+    ? new Date(timestamp).toLocaleString([], {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      })
+    : null;
+
   return (
     <main
       style={{ backgroundColor: grayscale, color: bgTextColor }}
       className="flex min-h-screen w-full flex-col items-center justify-center p-6 transition-colors duration-500 sm:p-10"
     >
       <div className="w-full max-w-7xl">
-        {/* Contrast-Aware Background Hex Pill */}
-        <div className="mb-6 flex items-center justify-between">
-          <button
-            type="button"
-            onClick={() => void handleCopy(grayscale)}
-            title="Click to copy background hex"
-            style={pillStyle}
-            className="cursor-pointer rounded-xl border px-4 py-2 font-mono text-sm backdrop-blur-sm transition hover:opacity-85 active:scale-95 sm:text-base"
-          >
-            {copiedValue === grayscale
-              ? `Copied ${grayscale}!`
-              : `Background: ${grayscale}`}
-          </button>
-        </div>
+        {/* Top Row: Combined Pulse CID & Full Release Timestamp Pill */}
+        {(pulseCid || formattedTimestamp) && (
+          <div className="mb-6 flex items-center justify-start">
+            {pulseCid ? (
+              <button
+                type="button"
+                onClick={() => void handleCopy(pulseCid)}
+                title={`Click to copy Pulse CID: ${pulseCid}`}
+                style={pillStyle}
+                className="flex max-w-full cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border px-4 py-2 text-left font-mono text-xs backdrop-blur-sm transition hover:opacity-85 active:scale-95 sm:text-sm"
+              >
+                <span className="truncate">
+                  {copiedValue === pulseCid
+                    ? "Copied Pulse CID!"
+                    : `Pulse CID: ${pulseCid}`}
+                </span>
+                {formattedTimestamp && (
+                  <>
+                    <br />
+                    <span suppressHydrationWarning>
+                      Released: {formattedTimestamp}
+                    </span>
+                  </>
+                )}
+              </button>
+            ) : (
+              formattedTimestamp && (
+                <span
+                  suppressHydrationWarning
+                  title={timestamp ?? undefined}
+                  style={pillStyle}
+                  className="rounded-xl border px-4 py-2 font-mono text-xs backdrop-blur-sm sm:text-sm"
+                >
+                  Released: {formattedTimestamp}
+                </span>
+              )
+            )}
+          </div>
+        )}
 
         {/* Responsive Grid: caps at 7 columns wide (7x3) on desktop */}
         <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-4 sm:gap-5">
@@ -124,22 +161,20 @@ export function RandomColorSwatches({
           })}
         </div>
 
-        {/* Contrast-Aware Pulse CID Pill */}
-        {pulseCid && (
-          <div className="mt-6 flex items-center justify-start">
-            <button
-              type="button"
-              onClick={() => void handleCopy(pulseCid)}
-              title={`Click to copy Pulse CID: ${pulseCid}`}
-              style={pillStyle}
-              className="max-w-full cursor-pointer truncate rounded-xl border px-4 py-2 font-mono text-xs backdrop-blur-sm transition hover:opacity-85 active:scale-95 sm:text-sm"
-            >
-              {copiedValue === pulseCid
-                ? "Copied Pulse CID!"
-                : `Pulse CID: ${pulseCid}`}
-            </button>
-          </div>
-        )}
+        {/* Bottom Row: Taller Contrast-Aware Background Hex Pill */}
+        <div className="mt-6 flex items-center justify-start">
+          <button
+            type="button"
+            onClick={() => void handleCopy(grayscale)}
+            title="Click to copy background hex"
+            style={pillStyle}
+            className="cursor-pointer rounded-xl border px-5 py-3.5 font-mono text-sm backdrop-blur-sm transition hover:opacity-85 active:scale-95 sm:py-4 sm:text-base"
+          >
+            {copiedValue === grayscale
+              ? `Copied ${grayscale}!`
+              : `Background: ${grayscale}`}
+          </button>
+        </div>
       </div>
     </main>
   );

@@ -1,6 +1,7 @@
 export interface CurbyPulseData {
   bytes: number[];
   pulseCid: string | null;
+  timestamp: string | null;
 }
 
 /**

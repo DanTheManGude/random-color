@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { fetchCurbyPulseClient, type CurbyPulseData } from "../lib/curby";
-import { randomnessToHexPalette, getPaletteSignature } from "../lib/colorUtils";
+import { bytesToHexPalette, getPaletteSignature } from "../lib/colorUtils";
 
 const MINUTE_MS = 60_000;
 const PUBLISH_BUFFER_MS = 10_000; // Fetch at :10 of every minute
@@ -53,7 +53,7 @@ export function useCurbyRandomness({
         if (ignore) return;
 
         const nextSignature = getPaletteSignature(
-          randomnessToHexPalette(latestPulse),
+          bytesToHexPalette(latestPulse.bytes),
         );
 
         if (
