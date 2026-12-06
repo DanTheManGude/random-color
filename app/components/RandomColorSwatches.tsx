@@ -1,11 +1,12 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { useCurbyRandomness } from "../hooks/useCurbyRandomness";
 import { useWakeLock } from "../hooks/useWakeLock";
 import {
   randomnessToHexPalette,
   getPaletteSignature,
+  getContrastTextColor,
   type CurbyHexPalette,
 } from "../lib/colorUtils";
 
@@ -13,11 +14,11 @@ interface RandomColorSwatchesProps {
   initialPalette: CurbyHexPalette | null;
 }
 
-const COLOR_COUNT = 6;
-
 export function RandomColorSwatches({
   initialPalette,
 }: RandomColorSwatchesProps) {
+  const [copiedHex, setCopiedHex] = useState<string | null>(null);
+
   const initialSignature = initialPalette
     ? getPaletteSignature(initialPalette)
     : null;
@@ -25,100 +26,108 @@ export function RandomColorSwatches({
   const { randomness, loading, error } = useCurbyRandomness({
     skipInitialFetch: initialPalette !== null,
     initialSignature,
-    colorCount: COLOR_COUNT,
   });
 
-  const { isLocked } = useWakeLock(true);
+  useWakeLock(true);
+
+  const handleCopy = async (hex: string) => {
+    try {
+      await navigator.clipboard.writeText(hex);
+      setCopiedHex(hex);
+      setTimeout(() => {
+        setCopiedHex((prev) => (prev === hex ? null : prev));
+      }, 1_500);
+    } catch (err) {
+      console.error("Failed to copy hex color:", err);
+    }
+  };
 
   const activePalette = randomness
-    ? randomnessToHexPalette(randomness, COLOR_COUNT)
+    ? randomnessToHexPalette(randomness)
     : initialPalette;
 
   if (!activePalette && loading) {
-    return <p>Fetching initial CURBy-RNG pulse...</p>;
+    return (
+      <main className="flex min-h-screen w-full items-center justify-center bg-neutral-900 text-neutral-200">
+        <p className="font-mono text-base">
+          Fetching initial CURBy-RNG pulse...
+        </p>
+      </main>
+    );
   }
+
   if (!activePalette && error) {
-    return <p>Error: {error.message}</p>;
+    return (
+      <main className="flex min-h-screen w-full items-center justify-center bg-neutral-900 text-red-400">
+        <p className="font-mono text-base">Error: {error.message}</p>
+      </main>
+    );
   }
+
   if (!activePalette) {
-    return <p>No randomness data available.</p>;
+    return (
+      <main className="flex min-h-screen w-full items-center justify-center bg-neutral-900 text-neutral-200">
+        <p className="font-mono text-base">No randomness data available.</p>
+      </main>
+    );
   }
 
   const { grayscale, colors } = activePalette;
+  const bgTextColor = getContrastTextColor(grayscale);
+  const isLightBg = bgTextColor === "#111111";
 
   return (
-    <div
-      style={{
-        backgroundColor: grayscale,
-        padding: "2rem",
-        borderRadius: "12px",
-        transition: "background-color 0.4s ease",
-      }}
+    <main
+      style={{ backgroundColor: grayscale, color: bgTextColor }}
+      className="flex min-h-screen w-full flex-col items-center justify-center p-6 transition-colors duration-500 sm:p-10"
     >
-      <div
-        style={{
-          display: "flex",
-          gap: "0.75rem",
-          alignItems: "center",
-          marginBottom: "1.25rem",
-        }}
-      >
-        <span
-          style={{
-            backgroundColor: "rgba(255, 255, 255, 0.85)",
-            color: "#111",
-            padding: "0.25rem 0.6rem",
-            borderRadius: "6px",
-            fontSize: "0.85rem",
-            fontFamily: "monospace",
-          }}
-        >
-          Background: {grayscale}
-        </span>
-
-        <span
-          style={{
-            backgroundColor: "rgba(255, 255, 255, 0.85)",
-            color: "#111",
-            padding: "0.25rem 0.6rem",
-            borderRadius: "6px",
-            fontSize: "0.8rem",
-          }}
-        >
-          {isLocked ? "Screen Awake" : "Wake Lock Inactive"}
-        </span>
-      </div>
-
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))",
-          gap: "1rem",
-        }}
-      >
-        {colors.map((hex, index) => (
-          <div
-            key={`${hex}-${index}`}
+      <div className="w-full max-w-7xl">
+        {/* Contrast-Aware Background Hex Button */}
+        <div className="mb-6 flex items-center justify-between">
+          <button
+            type="button"
+            onClick={() => void handleCopy(grayscale)}
+            title="Click to copy background hex"
             style={{
-              backgroundColor: "rgba(255, 255, 255, 0.9)",
-              padding: "0.5rem",
-              borderRadius: "8px",
-              boxShadow: "0 2px 6px rgba(0,0,0,0.15)",
-              textAlign: "center",
+              color: bgTextColor,
+              borderColor: isLightBg
+                ? "rgba(17,17,17,0.2)"
+                : "rgba(245,245,245,0.25)",
+              backgroundColor: isLightBg
+                ? "rgba(255,255,255,0.35)"
+                : "rgba(0,0,0,0.25)",
             }}
+            className="cursor-pointer rounded-xl border px-4 py-2 font-mono text-sm backdrop-blur-sm transition hover:opacity-85 active:scale-95 sm:text-base"
           >
-            <div
-              style={{
-                backgroundColor: hex,
-                height: "80px",
-                borderRadius: "6px",
-                marginBottom: "0.5rem",
-              }}
-            />
-            <code style={{ fontSize: "0.85rem", color: "#111" }}>{hex}</code>
-          </div>
-        ))}
+            {copiedHex === grayscale
+              ? `Copied ${grayscale}!`
+              : `Background: ${grayscale}`}
+          </button>
+        </div>
+
+        {/* Responsive Grid: caps at 7 columns wide (7x3) on desktop, wraps into more rows on smaller screens */}
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-4 sm:gap-5">
+          {colors.map((hex, index) => {
+            const isCopied = copiedHex === hex;
+            const swatchTextColor = getContrastTextColor(hex);
+
+            return (
+              <button
+                key={`${hex}-${index}`}
+                type="button"
+                onClick={() => void handleCopy(hex)}
+                title={`Click to copy ${hex}`}
+                style={{ backgroundColor: hex, color: swatchTextColor }}
+                className="group flex h-32 cursor-pointer flex-col justify-end rounded-2xl p-4 text-left shadow-md transition duration-200 hover:-translate-y-1 hover:shadow-lg active:scale-95 sm:h-40"
+              >
+                <code className="font-mono text-sm font-semibold tracking-wide sm:text-base">
+                  {isCopied ? "Copied!" : hex}
+                </code>
+              </button>
+            );
+          })}
+        </div>
       </div>
-    </div>
+    </main>
   );
 }

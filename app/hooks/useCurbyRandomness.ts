@@ -1,12 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Client } from "@buff-beacon-project/curby-client";
-import {
-  randomnessToHexPalette,
-  getPaletteSignature,
-  type CurbyRandomness,
-} from "../lib/colorUtils";
+import { createCurbyClient, type CurbyRandomness } from "../lib/curby";
+import { randomnessToHexPalette, getPaletteSignature } from "../lib/colorUtils";
 
 const MINUTE_MS = 60_000;
 const PUBLISH_BUFFER_MS = 5_000; // Fetch at :05 of every minute
@@ -16,7 +12,6 @@ const MAX_RETRIES = 3;
 interface UseCurbyRandomnessOptions {
   skipInitialFetch?: boolean;
   initialSignature?: string | null;
-  colorCount?: number;
 }
 
 interface UseCurbyRandomnessResult {
@@ -28,7 +23,6 @@ interface UseCurbyRandomnessResult {
 export function useCurbyRandomness({
   skipInitialFetch = false,
   initialSignature = null,
-  colorCount = 6,
 }: UseCurbyRandomnessOptions = {}): UseCurbyRandomnessResult {
   const [randomness, setRandomness] = useState<CurbyRandomness | null>(null);
   const [loading, setLoading] = useState<boolean>(!skipInitialFetch);
@@ -39,7 +33,7 @@ export function useCurbyRandomness({
     let minuteTimeoutId: ReturnType<typeof setTimeout> | undefined;
     let retryTimeoutId: ReturnType<typeof setTimeout> | undefined;
     let lastSignature: string | null = initialSignature;
-    const client = Client.create();
+    const client = createCurbyClient();
 
     const scheduleNextMinuteFetch = () => {
       const now = Date.now();
@@ -60,12 +54,9 @@ export function useCurbyRandomness({
         if (ignore) return;
 
         const nextSignature = latestRandomness
-          ? getPaletteSignature(
-              randomnessToHexPalette(latestRandomness, colorCount),
-            )
+          ? getPaletteSignature(randomnessToHexPalette(latestRandomness))
           : null;
 
-        // Retry in 5s if we expected a new minute's pulse but got the same palette
         if (
           expectNewPulse &&
           lastSignature !== null &&
@@ -112,7 +103,7 @@ export function useCurbyRandomness({
       if (minuteTimeoutId) clearTimeout(minuteTimeoutId);
       if (retryTimeoutId) clearTimeout(retryTimeoutId);
     };
-  }, [skipInitialFetch, initialSignature, colorCount]);
+  }, [skipInitialFetch, initialSignature]);
 
   return { randomness, loading, error };
 }

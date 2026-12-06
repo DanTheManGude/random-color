@@ -1,25 +1,14 @@
-import { Client } from "@buff-beacon-project/curby-client";
-
-export type CurbyRandomness = Awaited<ReturnType<Client["randomness"]>>;
+import { bytesToHexString, type CurbyRandomness } from "./curby";
 
 export interface CurbyHexPalette {
   grayscale: string;
   colors: string[];
 }
 
-function bytesToHex(rgbBytes: Uint8Array): string {
-  const hex = Array.from(rgbBytes)
-    .map((byte) => byte.toString(16).padStart(2, "0"))
-    .join("");
-
-  return `#${hex.toUpperCase()}`;
-}
-
 export function randomnessToHexPalette(
-  randomness: NonNullable<CurbyRandomness>,
-  colorCount = 6,
+  source: NonNullable<CurbyRandomness> | Uint8Array,
 ): CurbyHexPalette {
-  const bytes = randomness.bytes();
+  const bytes = source instanceof Uint8Array ? source : source.bytes();
 
   if (bytes.length < 4) {
     throw new Error(
@@ -27,30 +16,41 @@ export function randomnessToHexPalette(
     );
   }
 
-  const grayHex = bytes[0].toString(16).padStart(2, "0").toUpperCase();
+  // Byte 0 -> Grayscale hex (#XXXXXX)
+  const grayHex = bytesToHexString(bytes.slice(0, 1));
   const grayscale = `#${grayHex}${grayHex}${grayHex}`;
 
+  // Bytes 1..63 -> All 21 RGB hex colors (63 bytes / 3 = 21)
   const remainingBytes = bytes.slice(1);
-  const maxColors = Math.floor(remainingBytes.length / 3);
-
-  if (colorCount < 1 || colorCount > maxColors) {
-    throw new Error(
-      `colorCount must be between 1 and ${maxColors} for this pulse.`,
-    );
-  }
+  const colorCount = Math.floor(remainingBytes.length / 3);
 
   const colors: string[] = [];
   for (let i = 0; i < colorCount; i++) {
     const start = i * 3;
-    colors.push(bytesToHex(remainingBytes.slice(start, start + 3)));
+    colors.push(`#${bytesToHexString(remainingBytes.slice(start, start + 3))}`);
   }
 
   return { grayscale, colors };
 }
 
-/**
- * Generates a deterministic string signature from a palette to detect duplicate pulses.
- */
 export function getPaletteSignature(palette: CurbyHexPalette): string {
   return `${palette.grayscale}|${palette.colors.join(",")}`;
+}
+
+function getRelativeLuminance(hexColor: string): number {
+  const clean = hexColor.replace(/^#/, "");
+  const r = parseInt(clean.slice(0, 2), 16) / 255;
+  const g = parseInt(clean.slice(2, 4), 16) / 255;
+  const b = parseInt(clean.slice(4, 6), 16) / 255;
+
+  const toLinear = (c: number) =>
+    c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+
+  return 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+}
+
+export function getContrastTextColor(
+  backgroundHex: string,
+): "#111111" | "#F5F5F5" {
+  return getRelativeLuminance(backgroundHex) > 0.179 ? "#111111" : "#F5F5F5";
 }
