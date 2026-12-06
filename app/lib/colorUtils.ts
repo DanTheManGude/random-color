@@ -1,14 +1,24 @@
-import { bytesToHexString, type CurbyRandomness } from "./curby";
+import type { CurbyPulseData } from "./curby";
 
 export interface CurbyHexPalette {
   grayscale: string;
   colors: string[];
+  pulseCid: string | null;
+}
+
+function bytesToHexString(bytes: Uint8Array): string {
+  return Array.from(bytes)
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("")
+    .toUpperCase();
 }
 
 export function randomnessToHexPalette(
-  source: NonNullable<CurbyRandomness> | Uint8Array,
+  source: CurbyPulseData | Uint8Array,
 ): CurbyHexPalette {
-  const bytes = source instanceof Uint8Array ? source : source.bytes();
+  const bytes =
+    source instanceof Uint8Array ? source : new Uint8Array(source.bytes);
+  const pulseCid = source instanceof Uint8Array ? null : source.pulseCid;
 
   if (bytes.length < 4) {
     throw new Error(
@@ -16,11 +26,9 @@ export function randomnessToHexPalette(
     );
   }
 
-  // Byte 0 -> Grayscale hex (#XXXXXX)
   const grayHex = bytesToHexString(bytes.slice(0, 1));
   const grayscale = `#${grayHex}${grayHex}${grayHex}`;
 
-  // Bytes 1..63 -> All 21 RGB hex colors (63 bytes / 3 = 21)
   const remainingBytes = bytes.slice(1);
   const colorCount = Math.floor(remainingBytes.length / 3);
 
@@ -30,7 +38,7 @@ export function randomnessToHexPalette(
     colors.push(`#${bytesToHexString(remainingBytes.slice(start, start + 3))}`);
   }
 
-  return { grayscale, colors };
+  return { grayscale, colors, pulseCid };
 }
 
 export function getPaletteSignature(palette: CurbyHexPalette): string {

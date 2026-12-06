@@ -17,34 +17,32 @@ interface RandomColorSwatchesProps {
 export function RandomColorSwatches({
   initialPalette,
 }: RandomColorSwatchesProps) {
-  const [copiedHex, setCopiedHex] = useState<string | null>(null);
+  const [copiedValue, setCopiedValue] = useState<string | null>(null);
 
   const initialSignature = initialPalette
     ? getPaletteSignature(initialPalette)
     : null;
 
-  const { randomness, loading, error } = useCurbyRandomness({
+  const { pulse, loading, error } = useCurbyRandomness({
     skipInitialFetch: initialPalette !== null,
     initialSignature,
   });
 
   useWakeLock(true);
 
-  const handleCopy = async (hex: string) => {
+  const handleCopy = async (value: string) => {
     try {
-      await navigator.clipboard.writeText(hex);
-      setCopiedHex(hex);
+      await navigator.clipboard.writeText(value);
+      setCopiedValue(value);
       setTimeout(() => {
-        setCopiedHex((prev) => (prev === hex ? null : prev));
+        setCopiedValue((prev) => (prev === value ? null : prev));
       }, 1_500);
     } catch (err) {
-      console.error("Failed to copy hex color:", err);
+      console.error("Failed to copy value:", err);
     }
   };
 
-  const activePalette = randomness
-    ? randomnessToHexPalette(randomness)
-    : initialPalette;
+  const activePalette = pulse ? randomnessToHexPalette(pulse) : initialPalette;
 
   if (!activePalette && loading) {
     return (
@@ -72,9 +70,15 @@ export function RandomColorSwatches({
     );
   }
 
-  const { grayscale, colors } = activePalette;
+  const { grayscale, colors, pulseCid } = activePalette;
   const bgTextColor = getContrastTextColor(grayscale);
   const isLightBg = bgTextColor === "#111111";
+
+  const pillStyle: React.CSSProperties = {
+    color: bgTextColor,
+    borderColor: isLightBg ? "rgba(17,17,17,0.2)" : "rgba(245,245,245,0.25)",
+    backgroundColor: isLightBg ? "rgba(255,255,255,0.35)" : "rgba(0,0,0,0.25)",
+  };
 
   return (
     <main
@@ -82,33 +86,25 @@ export function RandomColorSwatches({
       className="flex min-h-screen w-full flex-col items-center justify-center p-6 transition-colors duration-500 sm:p-10"
     >
       <div className="w-full max-w-7xl">
-        {/* Contrast-Aware Background Hex Button */}
+        {/* Contrast-Aware Background Hex Pill */}
         <div className="mb-6 flex items-center justify-between">
           <button
             type="button"
             onClick={() => void handleCopy(grayscale)}
             title="Click to copy background hex"
-            style={{
-              color: bgTextColor,
-              borderColor: isLightBg
-                ? "rgba(17,17,17,0.2)"
-                : "rgba(245,245,245,0.25)",
-              backgroundColor: isLightBg
-                ? "rgba(255,255,255,0.35)"
-                : "rgba(0,0,0,0.25)",
-            }}
+            style={pillStyle}
             className="cursor-pointer rounded-xl border px-4 py-2 font-mono text-sm backdrop-blur-sm transition hover:opacity-85 active:scale-95 sm:text-base"
           >
-            {copiedHex === grayscale
+            {copiedValue === grayscale
               ? `Copied ${grayscale}!`
               : `Background: ${grayscale}`}
           </button>
         </div>
 
-        {/* Responsive Grid: caps at 7 columns wide (7x3) on desktop, wraps into more rows on smaller screens */}
+        {/* Responsive Grid: caps at 7 columns wide (7x3) on desktop */}
         <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-4 sm:gap-5">
           {colors.map((hex, index) => {
-            const isCopied = copiedHex === hex;
+            const isCopied = copiedValue === hex;
             const swatchTextColor = getContrastTextColor(hex);
 
             return (
@@ -127,6 +123,23 @@ export function RandomColorSwatches({
             );
           })}
         </div>
+
+        {/* Contrast-Aware Pulse CID Pill */}
+        {pulseCid && (
+          <div className="mt-6 flex items-center justify-start">
+            <button
+              type="button"
+              onClick={() => void handleCopy(pulseCid)}
+              title={`Click to copy Pulse CID: ${pulseCid}`}
+              style={pillStyle}
+              className="max-w-full cursor-pointer truncate rounded-xl border px-4 py-2 font-mono text-xs backdrop-blur-sm transition hover:opacity-85 active:scale-95 sm:text-sm"
+            >
+              {copiedValue === pulseCid
+                ? "Copied Pulse CID!"
+                : `Pulse CID: ${pulseCid}`}
+            </button>
+          </div>
+        )}
       </div>
     </main>
   );

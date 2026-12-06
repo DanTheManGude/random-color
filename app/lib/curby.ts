@@ -1,20 +1,17 @@
-import { Client } from "@buff-beacon-project/curby-client";
-
-export type CurbyRandomness = Awaited<ReturnType<Client["randomness"]>>;
-
-/**
- * Creates a configured CURBy-RNG client instance.
- */
-export function createCurbyClient(): Client {
-  return Client.create();
+export interface CurbyPulseData {
+  bytes: number[];
+  pulseCid: string | null;
 }
 
 /**
- * Converts a Uint8Array slice into an uppercase hexadecimal string (no prefix).
+ * Client-side fetcher: requests the latest verified pulse via the Next.js proxy route.
  */
-export function bytesToHexString(bytes: Uint8Array): string {
-  return Array.from(bytes)
-    .map((byte) => byte.toString(16).padStart(2, "0"))
-    .join("")
-    .toUpperCase();
+export async function fetchCurbyPulseClient(): Promise<CurbyPulseData> {
+  const res = await fetch("/api/pulse", { cache: "no-store" });
+
+  if (!res.ok) {
+    throw new Error(`Pulse API responded with ${res.status}`);
+  }
+
+  return (await res.json()) as CurbyPulseData;
 }
