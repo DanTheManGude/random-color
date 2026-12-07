@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { useCurbyRandomness } from "../hooks/useCurbyRandomness";
 import { useWakeLock } from "../hooks/useWakeLock";
 import type { CurbyPulseData } from "../lib/curby";
@@ -9,6 +9,7 @@ import {
   getPaletteSignature,
   getContrastTextColor,
 } from "../lib/colorUtils";
+import { useThemeColor } from "../hooks/useThemeColor";
 
 interface RandomColorSwatchesProps {
   initialPulse: CurbyPulseData | null;
@@ -30,6 +31,19 @@ export function RandomColorSwatches({
 
   useWakeLock(true);
 
+  const { activePulse, palette, grayscale } = useMemo(() => {
+    const current = pulse ?? initialPulse;
+    const derivedPalette = current ? bytesToHexPalette(current.bytes) : null;
+    return {
+      activePulse: current,
+      palette: derivedPalette,
+      grayscale: derivedPalette?.grayscale ?? "#171717",
+    };
+  }, [pulse, initialPulse]);
+
+  useWakeLock(true);
+  useThemeColor(grayscale);
+
   const handleCopy = async (value: string) => {
     try {
       await navigator.clipboard.writeText(value);
@@ -42,9 +56,7 @@ export function RandomColorSwatches({
     }
   };
 
-  const activePulse = pulse ?? initialPulse;
-
-  if (!activePulse && loading) {
+  if (!palette && loading) {
     return (
       <main className="flex min-h-screen w-full items-center justify-center bg-neutral-900 text-neutral-200">
         <p className="font-mono text-base">
@@ -54,7 +66,7 @@ export function RandomColorSwatches({
     );
   }
 
-  if (!activePulse && error) {
+  if (!palette && error) {
     return (
       <main className="flex min-h-screen w-full items-center justify-center bg-neutral-900 text-red-400">
         <p className="font-mono text-base">Error: {error.message}</p>
@@ -62,7 +74,7 @@ export function RandomColorSwatches({
     );
   }
 
-  if (!activePulse) {
+  if (!activePulse || !palette) {
     return (
       <main className="flex min-h-screen w-full items-center justify-center bg-neutral-900 text-neutral-200">
         <p className="font-mono text-base">No randomness data available.</p>
@@ -70,7 +82,7 @@ export function RandomColorSwatches({
     );
   }
 
-  const { grayscale, colors } = bytesToHexPalette(activePulse.bytes);
+  const { colors } = palette;
   const { pulseCid, timestamp } = activePulse;
   const bgTextColor = getContrastTextColor(grayscale);
   const isLightBg = bgTextColor === "#111111";
@@ -84,7 +96,7 @@ export function RandomColorSwatches({
   const formattedTimestamp = timestamp
     ? new Date(timestamp).toLocaleString([], {
         year: "numeric",
-        month: "long",
+        month: "short",
         day: "numeric",
         hour: "2-digit",
         minute: "2-digit",
@@ -116,9 +128,14 @@ export function RandomColorSwatches({
                 </span>
                 {formattedTimestamp && (
                   <>
-                    <br />
-                    <span suppressHydrationWarning>
-                      Released: {formattedTimestamp}
+                    <span className="opacity-40" aria-hidden="true">
+                      •
+                    </span>
+                    <span
+                      suppressHydrationWarning
+                      className="shrink-0 opacity-85"
+                    >
+                      {formattedTimestamp}
                     </span>
                   </>
                 )}
