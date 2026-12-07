@@ -1,7 +1,10 @@
-import { NextResponse } from "next/server";
+import { NextResponse, connection } from "next/server";
 import { fetchCurbyPulseDataServer } from "@/app/lib/curby.server";
 
 export async function GET() {
+  // Opt out of Next.js 16 build-time prerendering so this route only runs on live requests
+  await connection();
+
   try {
     const pulse = await fetchCurbyPulseDataServer();
     if (!pulse) {
