@@ -64,14 +64,30 @@ export async function fetchCurbyPulseDataServer(): Promise<CurbyPulseData | null
 async function fetchCachedPulseData(): Promise<CurbyPulseData | null> {
   "use cache";
   cacheTag("curby-rng");
-  cacheLife({
-    stale: 60,
-    revalidate: 60,
-    expire: 300,
-  });
 
   try {
-    return await fetchCurbyPulseDataServer();
+    const data = await fetchCurbyPulseDataServer();
+
+    // Calculate seconds remaining until 70s after this pulse's release timestamp (:10 of next minute)
+    let revalidateSeconds = 15;
+    if (data?.timestamp) {
+      const releaseMs = Date.parse(data.timestamp);
+      if (!Number.isNaN(releaseMs)) {
+        const nextPublishMs = releaseMs + 70_000;
+        const remainingSeconds = Math.ceil(
+          (nextPublishMs - Date.now()) / 1_000,
+        );
+        revalidateSeconds = Math.max(5, Math.min(70, remainingSeconds));
+      }
+    }
+
+    cacheLife({
+      stale: revalidateSeconds,
+      revalidate: revalidateSeconds,
+      expire: 300,
+    });
+
+    return data;
   } catch (error) {
     console.error("Failed to fetch cached CURBy-RNG pulse on server:", error);
     return null;

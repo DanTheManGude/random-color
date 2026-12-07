@@ -6,7 +6,7 @@ import { bytesToHexPalette, getPaletteSignature } from "../lib/colorUtils";
 
 const MINUTE_MS = 60_000;
 const PUBLISH_BUFFER_MS = 10_000; // Fetch at :10 of every minute
-const RETRY_DELAY_MS = 10_000; // Retry every 10s if pulse hasn't updated yet
+const RETRY_DELAY_MS = 7_000; // Retry every 7s if pulse hasn't updated yet
 const MAX_RETRIES = 3;
 
 interface UseCurbyRandomnessOptions {
