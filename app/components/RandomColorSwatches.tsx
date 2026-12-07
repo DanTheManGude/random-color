@@ -1,60 +1,116 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, {
+  useState,
+  useMemo,
+  useCallback,
+  useRef,
+  useEffect,
+} from "react";
 import { useCurbyRandomness } from "../hooks/useCurbyRandomness";
 import { useWakeLock } from "../hooks/useWakeLock";
+import { useThemeColor } from "../hooks/useThemeColor";
 import type { CurbyPulseData } from "../lib/curby";
 import {
   bytesToHexPalette,
   getPaletteSignature,
   getContrastTextColor,
 } from "../lib/colorUtils";
-import { useThemeColor } from "../hooks/useThemeColor";
 
 interface RandomColorSwatchesProps {
   initialPulse: CurbyPulseData | null;
 }
 
+const DATE_FORMAT_OPTIONS: Intl.DateTimeFormatOptions = {
+  year: "numeric",
+  month: "short",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+};
+
 export function RandomColorSwatches({
   initialPulse,
 }: RandomColorSwatchesProps) {
   const [copiedValue, setCopiedValue] = useState<string | null>(null);
+  const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const initialSignature = initialPulse
-    ? getPaletteSignature(bytesToHexPalette(initialPulse.bytes))
-    : null;
+  const initialSignature = useMemo(
+    () =>
+      initialPulse
+        ? getPaletteSignature(bytesToHexPalette(initialPulse.bytes))
+        : null,
+    [initialPulse],
+  );
 
   const { pulse, loading, error } = useCurbyRandomness({
     skipInitialFetch: initialPulse !== null,
     initialSignature,
   });
 
-  useWakeLock(true);
+  const activePulse = useMemo(
+    () => pulse ?? initialPulse,
+    [pulse, initialPulse],
+  );
 
-  const { activePulse, palette, grayscale } = useMemo(() => {
-    const current = pulse ?? initialPulse;
-    const derivedPalette = current ? bytesToHexPalette(current.bytes) : null;
-    return {
-      activePulse: current,
-      palette: derivedPalette,
-      grayscale: derivedPalette?.grayscale ?? "#171717",
-    };
-  }, [pulse, initialPulse]);
+  const { palette, grayscale, bgTextColor, pillStyle, formattedTimestamp } =
+    useMemo(() => {
+      const derivedPalette = activePulse
+        ? bytesToHexPalette(activePulse.bytes)
+        : null;
+      const bg = derivedPalette?.grayscale ?? "#171717";
+      const textColor = getContrastTextColor(bg);
+      const isLightBg = textColor === "#111111";
+
+      return {
+        palette: derivedPalette,
+        grayscale: bg,
+        bgTextColor: textColor,
+        pillStyle: {
+          color: textColor,
+          borderColor: isLightBg
+            ? "rgba(17,17,17,0.2)"
+            : "rgba(245,245,245,0.25)",
+          backgroundColor: isLightBg
+            ? "rgba(255,255,255,0.35)"
+            : "rgba(0,0,0,0.25)",
+        } satisfies React.CSSProperties,
+        formattedTimestamp: activePulse?.timestamp
+          ? new Date(activePulse.timestamp).toLocaleString(
+              [],
+              DATE_FORMAT_OPTIONS,
+            )
+          : null,
+      };
+    }, [activePulse]);
 
   useWakeLock(true);
   useThemeColor(grayscale);
 
-  const handleCopy = async (value: string) => {
+  useEffect(() => {
+    return () => {
+      if (copyTimeoutRef.current) {
+        clearTimeout(copyTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  const handleCopy = useCallback(async (value: string) => {
     try {
       await navigator.clipboard.writeText(value);
       setCopiedValue(value);
-      setTimeout(() => {
-        setCopiedValue((prev) => (prev === value ? null : prev));
+
+      if (copyTimeoutRef.current) {
+        clearTimeout(copyTimeoutRef.current);
+      }
+      copyTimeoutRef.current = setTimeout(() => {
+        setCopiedValue(null);
       }, 1_500);
     } catch (err) {
       console.error("Failed to copy value:", err);
     }
-  };
+  }, []);
 
   if (!palette && loading) {
     return (
@@ -84,25 +140,6 @@ export function RandomColorSwatches({
 
   const { colors } = palette;
   const { pulseCid, timestamp } = activePulse;
-  const bgTextColor = getContrastTextColor(grayscale);
-  const isLightBg = bgTextColor === "#111111";
-
-  const pillStyle: React.CSSProperties = {
-    color: bgTextColor,
-    borderColor: isLightBg ? "rgba(17,17,17,0.2)" : "rgba(245,245,245,0.25)",
-    backgroundColor: isLightBg ? "rgba(255,255,255,0.35)" : "rgba(0,0,0,0.25)",
-  };
-
-  const formattedTimestamp = timestamp
-    ? new Date(timestamp).toLocaleString([], {
-        year: "numeric",
-        month: "short",
-        day: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-      })
-    : null;
 
   return (
     <main
