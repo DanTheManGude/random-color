@@ -10,6 +10,7 @@ import React, {
 import { useCurbyRandomness } from "../hooks/useCurbyRandomness";
 import { useWakeLock } from "../hooks/useWakeLock";
 import { useThemeColor } from "../hooks/useThemeColor";
+import { LocalTimestamp } from "./LocalTimestamp";
 import type { CurbyPulseData } from "../lib/curby";
 import {
   bytesToHexPalette,
@@ -20,15 +21,6 @@ import {
 interface RandomColorSwatchesProps {
   initialPulse: CurbyPulseData | null;
 }
-
-const DATE_FORMAT_OPTIONS: Intl.DateTimeFormatOptions = {
-  year: "numeric",
-  month: "short",
-  day: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-};
 
 export function RandomColorSwatches({
   initialPulse,
@@ -54,36 +46,29 @@ export function RandomColorSwatches({
     [pulse, initialPulse],
   );
 
-  const { palette, grayscale, bgTextColor, pillStyle, formattedTimestamp } =
-    useMemo(() => {
-      const derivedPalette = activePulse
-        ? bytesToHexPalette(activePulse.bytes)
-        : null;
-      const bg = derivedPalette?.grayscale ?? "#171717";
-      const textColor = getContrastTextColor(bg);
-      const isLightBg = textColor === "#111111";
+  const { palette, grayscale, bgTextColor, pillStyle } = useMemo(() => {
+    const derivedPalette = activePulse
+      ? bytesToHexPalette(activePulse.bytes)
+      : null;
+    const bg = derivedPalette?.grayscale ?? "#171717";
+    const textColor = getContrastTextColor(bg);
+    const isLightBg = textColor === "#111111";
 
-      return {
-        palette: derivedPalette,
-        grayscale: bg,
-        bgTextColor: textColor,
-        pillStyle: {
-          color: textColor,
-          borderColor: isLightBg
-            ? "rgba(17,17,17,0.2)"
-            : "rgba(245,245,245,0.25)",
-          backgroundColor: isLightBg
-            ? "rgba(255,255,255,0.35)"
-            : "rgba(0,0,0,0.25)",
-        } satisfies React.CSSProperties,
-        formattedTimestamp: activePulse?.timestamp
-          ? new Date(activePulse.timestamp).toLocaleString(
-              [],
-              DATE_FORMAT_OPTIONS,
-            )
-          : null,
-      };
-    }, [activePulse]);
+    return {
+      palette: derivedPalette,
+      grayscale: bg,
+      bgTextColor: textColor,
+      pillStyle: {
+        color: textColor,
+        borderColor: isLightBg
+          ? "rgba(17,17,17,0.2)"
+          : "rgba(245,245,245,0.25)",
+        backgroundColor: isLightBg
+          ? "rgba(255,255,255,0.35)"
+          : "rgba(0,0,0,0.25)",
+      } satisfies React.CSSProperties,
+    };
+  }, [activePulse]);
 
   useWakeLock(true);
   useThemeColor(grayscale);
@@ -147,8 +132,8 @@ export function RandomColorSwatches({
       className="flex min-h-screen w-full flex-col items-center justify-center p-6 transition-colors duration-500 sm:p-10"
     >
       <div className="w-full max-w-7xl">
-        {/* Top Row: Combined Pulse CID & Full Release Timestamp Pill */}
-        {(pulseCid || formattedTimestamp) && (
+        {/* Top Row: Stacked Pulse CID & Release Timestamp Pill */}
+        {(pulseCid || timestamp) && (
           <div className="mb-6 flex items-center justify-start">
             {pulseCid ? (
               <button
@@ -156,37 +141,24 @@ export function RandomColorSwatches({
                 onClick={() => void handleCopy(pulseCid)}
                 title={`Click to copy Pulse CID: ${pulseCid}`}
                 style={pillStyle}
-                className="flex max-w-full cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border px-4 py-2 text-left font-mono text-xs backdrop-blur-sm transition hover:opacity-85 active:scale-95 sm:text-sm"
+                className="flex max-w-full cursor-pointer flex-col items-start gap-1 rounded-xl border px-4 py-2.5 text-left font-mono text-xs backdrop-blur-sm transition hover:opacity-85 active:scale-95 sm:text-sm"
               >
-                <span className="truncate">
+                <span className="max-w-full truncate">
                   {copiedValue === pulseCid
                     ? "Copied Pulse CID!"
                     : `Pulse CID: ${pulseCid}`}
                 </span>
-                {formattedTimestamp && (
-                  <>
-                    <span className="opacity-40" aria-hidden="true">
-                      •
-                    </span>
-                    <span
-                      suppressHydrationWarning
-                      className="shrink-0 opacity-85"
-                    >
-                      {formattedTimestamp}
-                    </span>
-                  </>
-                )}
+                {timestamp && <LocalTimestamp timestamp={timestamp} />}
               </button>
             ) : (
-              formattedTimestamp && (
-                <span
-                  suppressHydrationWarning
-                  title={timestamp ?? undefined}
+              timestamp && (
+                <div
+                  title={timestamp}
                   style={pillStyle}
                   className="rounded-xl border px-4 py-2 font-mono text-xs backdrop-blur-sm sm:text-sm"
                 >
-                  Released: {formattedTimestamp}
-                </span>
+                  <LocalTimestamp timestamp={timestamp} />
+                </div>
               )
             )}
           </div>
@@ -215,7 +187,7 @@ export function RandomColorSwatches({
           })}
         </div>
 
-        {/* Bottom Row: Full-Width Contrast-Aware Background Hex Pill */}
+        {/* Bottom Row: Full-Width Taller Contrast-Aware Background Hex Pill */}
         <div className="mt-6">
           <button
             type="button"
