@@ -20,6 +20,9 @@ interface LatestPulseResponse {
   };
 }
 
+// Deduplicates concurrent upstream requests on the same server instance
+let inFlightPromise: Promise<CurbyPulseData | null> | null = null;
+
 async function fetchLatestPulseMetadata(): Promise<{
   pulseCid: string | null;
   timestamp: string | null;
@@ -46,19 +49,31 @@ async function fetchLatestPulseMetadata(): Promise<{
 }
 
 export async function fetchCurbyPulseDataServer(): Promise<CurbyPulseData | null> {
-  const client = Client.create();
-  const [randomness, meta] = await Promise.all([
-    client.randomness(),
-    fetchLatestPulseMetadata(),
-  ]);
+  if (inFlightPromise) {
+    return inFlightPromise;
+  }
 
-  if (!randomness) return null;
+  inFlightPromise = (async () => {
+    try {
+      const client = Client.create();
+      const [randomness, meta] = await Promise.all([
+        client.randomness(),
+        fetchLatestPulseMetadata(),
+      ]);
 
-  return {
-    bytes: Array.from(randomness.bytes()),
-    pulseCid: meta.pulseCid,
-    timestamp: meta.timestamp,
-  };
+      if (!randomness) return null;
+
+      return {
+        bytes: Array.from(randomness.bytes()),
+        pulseCid: meta.pulseCid,
+        timestamp: meta.timestamp,
+      };
+    } finally {
+      inFlightPromise = null;
+    }
+  })();
+
+  return inFlightPromise;
 }
 
 async function fetchCachedPulseData(): Promise<CurbyPulseData | null> {
@@ -68,16 +83,16 @@ async function fetchCachedPulseData(): Promise<CurbyPulseData | null> {
   try {
     const data = await fetchCurbyPulseDataServer();
 
-    // Calculate seconds remaining until 70s after this pulse's release timestamp (:10 of next minute)
-    let revalidateSeconds = 15;
+    let revalidateSeconds = 10;
     if (data?.timestamp) {
       const releaseMs = Date.parse(data.timestamp);
       if (!Number.isNaN(releaseMs)) {
-        const nextPublishMs = releaseMs + 70_000;
+        // Expire at :09 of the next minute, right before the earliest :09.5 client arrives
+        const nextPublishMs = releaseMs + 69_000;
         const remainingSeconds = Math.ceil(
           (nextPublishMs - Date.now()) / 1_000,
         );
-        revalidateSeconds = Math.max(5, Math.min(70, remainingSeconds));
+        revalidateSeconds = Math.max(5, Math.min(69, remainingSeconds));
       }
     }
 
@@ -90,6 +105,11 @@ async function fetchCachedPulseData(): Promise<CurbyPulseData | null> {
     return data;
   } catch (error) {
     console.error("Failed to fetch cached CURBy-RNG pulse on server:", error);
+    cacheLife({
+      stale: 5,
+      revalidate: 5,
+      expire: 60,
+    });
     return null;
   }
 }

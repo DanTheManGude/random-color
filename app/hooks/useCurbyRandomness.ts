@@ -5,9 +5,10 @@ import { fetchCurbyPulseClient, type CurbyPulseData } from "../lib/curby";
 import { bytesToHexPalette, getPaletteSignature } from "../lib/colorUtils";
 
 const MINUTE_MS = 60_000;
-const PUBLISH_BUFFER_MS = 10_000; // Fetch at :10 of every minute
-const RETRY_DELAY_MS = 7_000; // Retry every 7s if pulse hasn't updated yet
-const MAX_RETRIES = 3;
+const PUBLISH_BUFFER_MS = 9_500; // Earliest client hits at :09.5
+const JITTER_MAX_MS = 3_500; // Spreads global clients across :09.5 – :13.0
+const RETRY_DELAY_MS = 5_000; // Retry every 5s (safely longer than s-maxage=4)
+const MAX_RETRIES = 4;
 
 interface UseCurbyRandomnessOptions {
   skipInitialFetch?: boolean;
@@ -34,13 +35,17 @@ export function useCurbyRandomness({
     let retryTimeoutId: ReturnType<typeof setTimeout> | undefined;
     let lastSignature: string | null = initialSignature;
 
+    // Pick a per-tab random jitter once inside the effect so render stays pure
+    const clientJitterMs = Math.floor(Math.random() * JITTER_MAX_MS);
+    const targetOffsetMs = PUBLISH_BUFFER_MS + clientJitterMs;
+
     const scheduleNextMinuteFetch = () => {
       const now = Date.now();
       const msPastCurrentMinute = now % MINUTE_MS;
       const msUntilNextTarget =
-        msPastCurrentMinute < PUBLISH_BUFFER_MS
-          ? PUBLISH_BUFFER_MS - msPastCurrentMinute
-          : MINUTE_MS - msPastCurrentMinute + PUBLISH_BUFFER_MS;
+        msPastCurrentMinute < targetOffsetMs
+          ? targetOffsetMs - msPastCurrentMinute
+          : MINUTE_MS - msPastCurrentMinute + targetOffsetMs;
 
       minuteTimeoutId = setTimeout(() => {
         void fetchPulse(true, 0);
