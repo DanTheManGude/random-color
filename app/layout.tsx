@@ -12,10 +12,38 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const metadataTitle = "Random Color";
+const metadataDescription =
+  "Live 512-bit verifiable randomness converted into 21 RGB swatches and a grayscale backdrop every minute powered by CURBy-RNG.";
+
 export const metadata: Metadata = {
-  title: "Random Color Palette powered by CURBy-RNG",
-  description:
-    "Live 512-bit verifiable randomness converted into 21 RGB swatches and a grayscale backdrop every minute.",
+  title: metadataTitle,
+  description: metadataDescription,
+  openGraph: {
+    title: metadataTitle,
+    description: metadataDescription,
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: metadataTitle,
+    description: metadataDescription,
+  },
+  icons: {
+    icon: "/favicon.ico",
+    apple: "/apple-touch-icon.png",
+    other: [
+      {
+        rel: "apple-touch-icon-precomposed",
+        url: "/apple-touch-icon.png",
+      },
+    ],
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: metadataTitle,
+  },
 };
 
 export default function RootLayout({
